@@ -2,6 +2,7 @@ export function notFound(req, res) {
   res.status(404).json({
     success: false,
     message: `Route not found: ${req.method} ${req.originalUrl}`,
+    data: null,
   });
 }
 
@@ -13,17 +14,21 @@ export function errorHandler(err, _req, res, _next) {
     }
     return res.status(400).json({
       success: false,
-      message: 'Validation failed.',
-      errors,
+      message: Object.values(errors)[0] || 'Validation failed.',
+      data: { errors },
     });
   }
 
   if (err?.code === 11000) {
-    const field = Object.keys(err.keyPattern || {})[0] || 'field';
+    const field = Object.keys(err.keyPattern || {})[0] || 'email';
+    const message =
+      field === 'email'
+        ? 'An account with this email already exists.'
+        : `A record with that ${field} already exists.`;
     return res.status(409).json({
       success: false,
-      message: `A record with that ${field} already exists.`,
-      errors: { [field]: `This ${field} is already in use.` },
+      message,
+      data: { errors: { [field]: message } },
     });
   }
 
@@ -31,6 +36,7 @@ export function errorHandler(err, _req, res, _next) {
     return res.status(400).json({
       success: false,
       message: `Invalid identifier for ${err.path}.`,
+      data: null,
     });
   }
 
@@ -38,8 +44,9 @@ export function errorHandler(err, _req, res, _next) {
   return res.status(statusCode).json({
     success: false,
     message: err?.message || 'Internal server error.',
-    ...(process.env.NODE_ENV === 'development' && statusCode === 500
-      ? { stack: err?.stack }
-      : {}),
+    data:
+      process.env.NODE_ENV === 'development' && statusCode === 500
+        ? { stack: err?.stack }
+        : null,
   });
 }

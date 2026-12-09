@@ -17,12 +17,6 @@ import searchRoutes from './searchRoutes.js';
 
 const router = Router();
 
-const authLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
-  max: 60,
-  message: 'Too many authentication attempts. Please try again in a few minutes.',
-});
-
 const leadLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 40,
@@ -34,14 +28,18 @@ router.get('/health', (_req, res) => {
 
   res.status(databaseConnected ? 200 : 503).json({
     success: databaseConnected,
-    status: databaseConnected ? 'ok' : 'degraded',
-    database: databaseConnected ? 'connected' : 'disconnected',
-    message: 'Salesforce clone API is running',
-    timestamp: new Date().toISOString(),
+    message: databaseConnected
+      ? 'Salesforce clone API is running'
+      : 'Salesforce clone API is degraded',
+    data: {
+      status: databaseConnected ? 'ok' : 'degraded',
+      database: databaseConnected ? 'connected' : 'disconnected',
+      timestamp: new Date().toISOString(),
+    },
   });
 });
 
-router.use('/auth', authLimiter, authRoutes);
+router.use('/auth', authRoutes);
 router.use('/leads', leadLimiter, leadRoutes);
 router.use('/customer-stories', customerStoryRoutes);
 router.use('/events', eventRoutes);

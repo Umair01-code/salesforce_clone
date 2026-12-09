@@ -3,36 +3,30 @@ import mongoose from 'mongoose';
 
 const userSchema = new mongoose.Schema(
   {
+    name: {
+      type: String,
+      required: [true, 'Name is required.'],
+      trim: true,
+      minlength: [1, 'Name is required.'],
+      maxlength: [120, 'Name must be 120 characters or fewer.'],
+    },
     email: {
       type: String,
       required: [true, 'Email is required.'],
       unique: true,
       lowercase: true,
       trim: true,
-      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Enter valid email address.'],
-    },
-    username: {
-      type: String,
-      trim: true,
-      lowercase: true,
-      sparse: true,
-      unique: true,
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please provide a valid email address.'],
     },
     passwordHash: {
       type: String,
+      required: [true, 'Password is required.'],
       select: false,
     },
-    firstName: {
+    role: {
       type: String,
-      trim: true,
-      maxlength: 80,
-      default: '',
-    },
-    lastName: {
-      type: String,
-      trim: true,
-      maxlength: 80,
-      default: '',
+      enum: ['user', 'admin'],
+      default: 'user',
     },
     company: {
       type: String,
@@ -40,72 +34,37 @@ const userSchema = new mongoose.Schema(
       maxlength: 120,
       default: '',
     },
-    role: {
-      type: String,
-      enum: ['user', 'admin'],
-      default: 'user',
-    },
-    authMethod: {
-      type: String,
-      enum: [
-        'Salesforce',
-        'Marketing Cloud',
-        'Trailblazer',
-        'Starter Free Trial',
-        'Salesforce Custom Domain',
-      ],
-      default: 'Salesforce',
-    },
-    provider: {
-      type: String,
-      trim: true,
-      default: 'Email',
-    },
-    customDomain: {
-      type: String,
-      trim: true,
-      lowercase: true,
-      default: '',
-    },
     locale: {
       type: String,
       trim: true,
       default: 'en-in',
-    },
-    avatar: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-    googleId: {
-      type: String,
-      trim: true,
-      sparse: true,
-      default: undefined,
-    },
-    isEmailVerified: {
-      type: Boolean,
-      default: false,
-    },
-    verificationCodeHash: {
-      type: String,
-      select: false,
-      default: null,
-    },
-    verificationExpiresAt: {
-      type: Date,
-      default: null,
     },
     lastLoginAt: {
       type: Date,
       default: Date.now,
     },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      transform(_doc, ret) {
+        delete ret.passwordHash;
+        delete ret.__v;
+        return ret;
+      },
+    },
+    toObject: {
+      transform(_doc, ret) {
+        delete ret.passwordHash;
+        delete ret.__v;
+        return ret;
+      },
+    },
+  },
 );
 
 userSchema.methods.setPassword = async function setPassword(plainPassword) {
-  const salt = await bcrypt.genSalt(10);
+  const salt = await bcrypt.genSalt(12);
   this.passwordHash = await bcrypt.hash(plainPassword, salt);
 };
 
@@ -114,35 +73,21 @@ userSchema.methods.comparePassword = async function comparePassword(plainPasswor
   return bcrypt.compare(plainPassword, this.passwordHash);
 };
 
-userSchema.methods.setVerificationCode = async function setVerificationCode(code) {
-  const salt = await bcrypt.genSalt(10);
-  this.verificationCodeHash = await bcrypt.hash(String(code), salt);
-  this.verificationExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
-};
-
-userSchema.methods.compareVerificationCode = async function compareVerificationCode(code) {
-  if (!this.verificationCodeHash || !this.verificationExpiresAt) return false;
-  if (this.verificationExpiresAt.getTime() < Date.now()) return false;
-  return bcrypt.compare(String(code), this.verificationCodeHash);
-};
-
 userSchema.methods.toPublicJSON = function toPublicJSON() {
+  const parts = (this.name || '').trim().split(/\s+/).filter(Boolean);
   return {
     id: this._id,
+    name: this.name,
+    firstName: parts[0] || '',
+    lastName: parts.slice(1).join(' '),
     email: this.email,
-    username: this.username || this.email,
-    firstName: this.firstName,
-    lastName: this.lastName,
-    company: this.company,
+    username: this.email,
     role: this.role,
-    method: this.authMethod,
-    provider: this.provider,
-    customDomain: this.customDomain,
-    locale: this.locale,
-    avatar: this.avatar || '',
-    isEmailVerified: Boolean(this.isEmailVerified),
-    lastLoginAt: this.lastLoginAt,
+    company: this.company || '',
+    locale: this.locale || 'en-in',
+    isEmailVerified: true,
     createdAt: this.createdAt,
+    lastLoginAt: this.lastLoginAt,
   };
 };
 

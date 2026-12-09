@@ -7,12 +7,12 @@ export async function connectDB() {
     return mongoose.connection;
   }
 
-  const mongoUri = process.env.MONGODB_URI;
+  const mongoUri = (process.env.MONGO_URI || process.env.MONGODB_URI || '').trim();
   if (!mongoUri) {
-    throw new Error('MONGODB_URI is missing from server/.env.');
+    throw new Error('MONGO_URI is missing from server/.env.');
   }
 
-  const dbName = process.env.MONGODB_DB || 'salesforce_clone';
+  const dbName = process.env.MONGODB_DB?.trim() || 'salesforce_clone';
 
   mongoose.set('strictQuery', true);
 

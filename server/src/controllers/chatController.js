@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { GoogleGenAI } from '@google/genai';
 import { ChatSession } from '../models/ChatSession.js';
 import { CustomerStory } from '../models/CustomerStory.js';
 import { Event } from '../models/Event.js';
@@ -6,6 +7,30 @@ import { Product } from '../models/Product.js';
 
 const OPENING_MESSAGE =
   'Salesforce unifies data across sales, service, and marketing to automate workflows and deliver smarter experiences. What’s your biggest integration challenge?';
+
+const MAX_MESSAGE_LENGTH = 2000;
+
+let cachedClient = null;
+let cachedApiKey = '';
+
+function getGeminiApiKey() {
+  return (
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    process.env.GOOGLE_GEMINI_API_KEY ||
+    ''
+  ).trim();
+}
+
+function getGeminiClient() {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) return null;
+  if (!cachedClient || cachedApiKey !== apiKey) {
+    cachedClient = new GoogleGenAI({ apiKey });
+    cachedApiKey = apiKey;
+  }
+  return cachedClient;
+}
 
 async function buildLiveContextSummary() {
   try {
@@ -29,14 +54,14 @@ async function buildLiveContextSummary() {
   }
 }
 
-async function generateOpenAiReply(historyMessages, userText, pagePath) {
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!apiKey) return null;
+async function generateGeminiReply(historyMessages, userText, pagePath) {
+  const ai = getGeminiClient();
+  if (!ai) return null;
 
-  const model = process.env.OPENAI_MODEL?.trim() || 'gpt-4o-mini';
+  const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
   const liveContext = await buildLiveContextSummary();
 
-  const systemPrompt = [
+  const systemInstruction = [
     'You are Piper, the Salesforce AI SDR Agent embedded on Salesforce.com.',
     'Be concise, helpful, accurate, and conversational (2-4 sentences max, like a real Salesforce SDR).',
     'Answer product, pricing, Agentforce, Data 360, Slack, Tableau, industry, event, and customer story questions using the live site context below.',
@@ -46,35 +71,28 @@ async function generateOpenAiReply(historyMessages, userText, pagePath) {
     liveContext,
   ].join('\n');
 
-  const recentHistory = historyMessages.slice(-10).map((msg) => ({
-    role: msg.from === 'visitor' ? 'user' : 'assistant',
-    content: msg.text,
-  }));
-
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
+  const contents = [
+    ...historyMessages.slice(-10).map((msg) => ({
+      role: msg.from === 'visitor' ? 'user' : 'model',
+      parts: [{ text: msg.text }],
+    })),
+    {
+      role: 'user',
+      parts: [{ text: userText }],
     },
-    body: JSON.stringify({
-      model,
+  ];
+
+  const response = await ai.models.generateContent({
+    model,
+    contents,
+    config: {
+      systemInstruction,
       temperature: 0.4,
-      max_tokens: 220,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        ...recentHistory,
-        { role: 'user', content: userText },
-      ],
-    }),
+      maxOutputTokens: 220,
+    },
   });
 
-  if (!response.ok) {
-    throw new Error(`OpenAI API responded with status ${response.status}`);
-  }
-
-  const data = await response.json();
-  const content = data?.choices?.[0]?.message?.content?.trim();
+  const content = typeof response?.text === 'string' ? response.text.trim() : '';
   return content || null;
 }
 
@@ -125,6 +143,15 @@ export async function postMessage(req, res, next) {
       return res.status(400).json({
         success: false,
         message: 'Message text is required.',
+        data: null,
+      });
+    }
+
+    if (text.length > MAX_MESSAGE_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `Message must be ${MAX_MESSAGE_LENGTH} characters or fewer.`,
+        data: null,
       });
     }
 
@@ -147,10 +174,10 @@ export async function postMessage(req, res, next) {
     let replyText = null;
     let provider = 'fallback';
     try {
-      replyText = await generateOpenAiReply(session.messages, text, pagePath);
-      if (replyText) provider = 'openai';
+      replyText = await generateGeminiReply(session.messages, text, pagePath);
+      if (replyText) provider = 'gemini';
     } catch (aiError) {
-      console.warn('[Ask Piper] OpenAI fallback triggered:', aiError.message);
+      console.warn('[Ask Piper] Gemini fallback triggered:', aiError.message);
     }
 
     if (!replyText) {
@@ -209,6 +236,7 @@ export async function deleteSession(req, res, next) {
     return res.status(200).json({
       success: true,
       message: 'Chat session cleared.',
+      data: null,
     });
   } catch (error) {
     return next(error);
