@@ -34,7 +34,7 @@ export const footerSocial = [
   },
   {
     label: 'Youtube',
-    href: 'https://www.youtube.com/Salesforce/',
+    href: 'https://www.youtube.com/@salesforce',
     icon: 'youtube',
   },
   {

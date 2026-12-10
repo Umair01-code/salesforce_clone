@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import GoogleSignInButton from '../components/auth/GoogleSignInButton.jsx';
 import AuthLegalFooter from '../components/layout/AuthLegalFooter.jsx';
 import { api } from '../lib/api.js';
+import { saveSession } from '../lib/session.js';
 
 const LOGO_SRC =
   'https://c.salesforce.com/digital/@sfdc-www-emu/idx-assets/v1-stable/images/salesforce_logo.svg';
@@ -93,19 +93,35 @@ export default function GetStarted() {
 
   async function handleNext(event) {
     event.preventDefault();
-    const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
+    const formData = new FormData(event.currentTarget);
+    const name = String(formData.get('name') ?? '').trim();
+    const email = String(formData.get('email') ?? '').trim();
+    const password = String(formData.get('password') ?? '');
+
+    if (!name) {
+      setError('Enter your full name.');
+      return;
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setError('Enter valid email address.');
       return;
     }
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return;
+    }
+
     setSubmitting(true);
     setError('');
     try {
-      const res = await api.post('/api/auth/request-code', {
+      const res = await api.post('/api/auth/register', {
+        name,
         email,
-        method: 'Starter Free Trial',
-        provider: 'Email',
+        password,
       });
+      const { token, user } = res.data;
+      saveSession({ ...user, token }, true);
+
       await api
         .post('/api/leads', {
           source: 'starter-trial',
@@ -114,14 +130,9 @@ export default function GetStarted() {
         })
         .catch(() => {});
 
-      navigate('/verify-email', {
-        state: {
-          email: res.data.email,
-          devCode: res.data.devCode || '',
-        },
-      });
+      navigate('/onboarding');
     } catch (err) {
-      setError(err?.message || 'Unable to send verification code right now.');
+      setError(err?.message || 'Unable to start your free trial right now.');
     } finally {
       setSubmitting(false);
     }
@@ -151,43 +162,54 @@ export default function GetStarted() {
             No credit card required, no software to install. Just takes a few minutes.
           </p>
 
-          <div className="mt-6">
-            <GoogleSignInButton
-              label="Continue with Google"
-              method="Starter Free Trial"
-              redirectTo="/account"
-              onError={(msg) => setError(msg)}
-            />
-          </div>
+          <form className="mt-6 space-y-4" noValidate onSubmit={handleNext}>
+            <div>
+              <label htmlFor="trial-name" className="block text-sm font-medium text-[#181818]">
+                Full name
+              </label>
+              <input
+                id="trial-name"
+                name="name"
+                type="text"
+                autoComplete="name"
+                placeholder="Jane Doe"
+                onChange={() => error && setError('')}
+                className="mt-1.5 block h-11 w-full rounded border border-[#747474] bg-white px-3 text-[15px] text-[#181818] outline-none transition-colors placeholder:text-[#706e6b] hover:border-[#032d60] focus-visible:border-[#0176d3] focus-visible:ring-2 focus-visible:ring-[#0176d3]/30"
+              />
+            </div>
 
-          <div className="my-5 flex items-center gap-3 text-xs text-[#706e6b]">
-            <span className="h-px flex-1 bg-[#e5e5e5]" />
-            <span>Or</span>
-            <span className="h-px flex-1 bg-[#e5e5e5]" />
-          </div>
+            <div>
+              <label htmlFor="trial-email" className="block text-sm font-medium text-[#181818]">
+                Business email
+              </label>
+              <input
+                id="trial-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="name@business-email.com"
+                onChange={() => error && setError('')}
+                className="mt-1.5 block h-11 w-full rounded border border-[#747474] bg-white px-3 text-[15px] text-[#181818] outline-none transition-colors placeholder:text-[#706e6b] hover:border-[#032d60] focus-visible:border-[#0176d3] focus-visible:ring-2 focus-visible:ring-[#0176d3]/30"
+              />
+            </div>
 
-          <form noValidate onSubmit={handleNext}>
-            <label htmlFor="trial-email" className="block text-sm font-medium text-[#181818]">
-              Business email
-            </label>
-            <input
-              id="trial-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="name@business-email.com"
-              onChange={() => error && setError('')}
-              aria-invalid={error ? 'true' : undefined}
-              className={[
-                'mt-2 block h-11 w-full rounded border bg-white px-3 text-[15px] text-[#181818] outline-none transition-colors placeholder:text-[#706e6b]',
-                error
-                  ? 'border-[#ba0517] focus-visible:border-[#ba0517] focus-visible:ring-2 focus-visible:ring-[#ba0517]/25'
-                  : 'border-[#747474] hover:border-[#032d60] focus-visible:border-[#0176d3] focus-visible:ring-2 focus-visible:ring-[#0176d3]/30',
-              ].join(' ')}
-            />
+            <div>
+              <label htmlFor="trial-password" className="block text-sm font-medium text-[#181818]">
+                Password
+              </label>
+              <input
+                id="trial-password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                placeholder="At least 8 characters"
+                onChange={() => error && setError('')}
+                className="mt-1.5 block h-11 w-full rounded border border-[#747474] bg-white px-3 text-[15px] text-[#181818] outline-none transition-colors placeholder:text-[#706e6b] hover:border-[#032d60] focus-visible:border-[#0176d3] focus-visible:ring-2 focus-visible:ring-[#0176d3]/30"
+              />
+            </div>
 
             {error ? (
-              <p role="alert" className="mt-1.5 text-xs font-medium text-[#ba0517]">
+              <p role="alert" className="rounded-lg border border-[#ba0517]/25 bg-[#fef1ee] px-3 py-2 text-xs font-medium text-[#ba0517]">
                 {error}
               </p>
             ) : null}
@@ -195,31 +217,20 @@ export default function GetStarted() {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-5 w-full rounded-full bg-[#066afe] py-3 font-display text-[15px] font-semibold text-white transition-colors hover:bg-[#0155cc] disabled:cursor-not-allowed disabled:opacity-65"
+              className="mt-2 w-full cursor-pointer rounded-full bg-[#066afe] py-3 font-display text-[15px] font-semibold text-white transition-colors hover:bg-[#0155cc] disabled:cursor-not-allowed disabled:opacity-65"
             >
-              {submitting ? 'Signing in...' : 'Next'}
+              {submitting ? 'Creating your trial...' : 'Next'}
             </button>
           </form>
 
           <p className="mt-6 text-center text-sm leading-6 text-[#181818]">
-            By continuing you&apos;ll be creating or accessing a{' '}
+            Already have an account?{' '}
             <Link
-              to="/login/trailblazer"
-              className="inline-flex items-center gap-1 font-medium text-[#0b5fff] underline underline-offset-2 hover:text-[#032d60]"
+              to="/login"
+              className="font-semibold text-[#0b5fff] underline underline-offset-2 hover:text-[#032d60]"
             >
-              <span>Trailblazer account</span>
-              <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden="true">
-                <path
-                  d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              Log in
             </Link>
-            .
           </p>
 
           <p className="mt-3 text-center text-xs text-[#555555]">

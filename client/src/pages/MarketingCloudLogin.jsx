@@ -58,7 +58,7 @@ export default function MarketingCloudLogin() {
       });
       const { token, user } = res.data;
       saveSession({ ...user, token, method: 'Marketing Cloud' }, remember);
-      navigate('/');
+      navigate('/account');
     } catch (err) {
       setError(err?.message || 'Unable to log in right now.');
     } finally {

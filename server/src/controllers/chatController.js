@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import { ChatSession } from '../models/ChatSession.js';
+import { CrmRecord } from '../models/CrmRecord.js';
 import { CustomerStory } from '../models/CustomerStory.js';
 import { Event } from '../models/Event.js';
 import { Product } from '../models/Product.js';
@@ -54,19 +55,61 @@ async function buildLiveContextSummary() {
   }
 }
 
-async function generateGeminiReply(historyMessages, userText, pagePath) {
+async function buildUserOrgContext(user, agentName = 'Piper') {
+  if (!user) return 'Visitor is browsing the public Salesforce website.';
+  try {
+    const records = await CrmRecord.find({ user: user._id })
+      .sort({ createdAt: -1 })
+      .limit(30)
+      .lean();
+    const contacts = records.filter((r) => r.type === 'contact');
+    const deals = records.filter((r) => r.type === 'deal');
+    const openDeals = deals.filter((d) => d.status !== 'Closed Won');
+    const pipeline = openDeals.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+    const openCases = records.filter((r) => r.type === 'case' && r.status !== 'Closed');
+    const campaigns = records.filter((r) => r.type === 'campaign');
+    const todos = records.filter((r) => r.type === 'todo' && !r.completed);
+
+    const sampleContacts = contacts
+      .slice(0, 5)
+      .map((c) => `${c.title} (${c.company || c.subtitle || c.email})`)
+      .join(', ');
+    const sampleDeals = deals
+      .slice(0, 5)
+      .map((d) => `${d.title} [$${Number(d.amount || 0).toLocaleString()} - ${d.stage || d.status}]`)
+      .join(', ');
+
+    return [
+      `Active Agent Persona: ${agentName} inside Salesforce Lightning Starter Org.`,
+      `Logged-in user: ${user.name} (email: ${user.email}, company: ${user.company || 'Not set'}).`,
+      `Org live data: ${contacts.length} contacts (${sampleContacts || 'none'}), ${openDeals.length} open deals worth $${pipeline.toLocaleString()} (${sampleDeals || 'none'}), ${openCases.length} open service cases, ${campaigns.length} marketing campaigns, ${todos.length} pending to-do tasks.`,
+    ].join('\n');
+  } catch {
+    return `Logged-in user: ${user.name} (${user.email}).`;
+  }
+}
+
+async function generateGeminiReply(historyMessages, userText, pagePath, user = null, agentMode = 'piper') {
   const ai = getGeminiClient();
   if (!ai) return null;
 
   const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  const liveContext = await buildLiveContextSummary();
+  const [liveContext, userContext] = await Promise.all([
+    buildLiveContextSummary(),
+    buildUserOrgContext(user, agentMode === 'coworker' ? 'Coworker Agent' : 'Piper'),
+  ]);
 
+  const isCoworker = agentMode === 'coworker';
   const systemInstruction = [
-    'You are Piper, the Salesforce AI SDR Agent embedded on Salesforce.com.',
-    'Be concise, helpful, accurate, and conversational (2-4 sentences max, like a real Salesforce SDR).',
-    'Answer product, pricing, Agentforce, Data 360, Slack, Tableau, industry, event, and customer story questions using the live site context below.',
-    'When helpful, mention the relevant relative path (e.g., /pricing, /get-started, /contact, /customer-stories, /events) or ask a natural follow-up question to guide the visitor.',
-    `Current visitor page: ${pagePath}`,
+    isCoworker
+      ? 'You are Salesforce Agentforce Coworker Agent inside the logged-in user’s Salesforce Starter Org.'
+      : 'You are Piper, the Salesforce AI SDR Agent embedded on Salesforce.com.',
+    'Be warm, crisp, intelligent, accurate, and directly helpful (2-5 concise sentences, or clean bullet points when drafting emails, summarizing deals/cases, or listing steps).',
+    isCoworker
+      ? 'Use the user’s real name and live org records (contacts, deals, cases, campaigns, tasks) below whenever relevant. You can answer general questions, greet the user by name, summarize their pipeline/cases, draft outreach emails, and guide them through Salesforce.'
+      : 'Answer product, pricing, Agentforce, Data 360, Slack, Tableau, industry, event, customer story, and general CRM questions thoroughly using the live site context below.',
+    userContext,
+    `Current page: ${pagePath}`,
     '--- Live Site Context ---',
     liveContext,
   ].join('\n');
@@ -82,22 +125,45 @@ async function generateGeminiReply(historyMessages, userText, pagePath) {
     },
   ];
 
+  const config = {
+    systemInstruction,
+    temperature: 0.4,
+    maxOutputTokens: 600,
+    ...(model.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+  };
+
   const response = await ai.models.generateContent({
     model,
     contents,
-    config: {
-      systemInstruction,
-      temperature: 0.4,
-      maxOutputTokens: 220,
-    },
+    config,
   });
 
-  const content = typeof response?.text === 'string' ? response.text.trim() : '';
-  return content || null;
+  const directText = typeof response?.text === 'string' ? response.text.trim() : '';
+  if (directText) return directText;
+
+  const fallbackParts = response?.candidates?.[0]?.content?.parts
+    ?.map((part) => (typeof part?.text === 'string' ? part.text : ''))
+    .join('')
+    .trim();
+  return fallbackParts || null;
 }
 
-async function generateFallbackReply(userText) {
+async function generateFallbackReply(userText, user = null) {
   const lower = userText.toLowerCase();
+  const firstName = user?.name?.trim()?.split(/\s+/)[0] || '';
+
+  if (/\b(my name is|i am |i'm |hi\b|hello\b|hey\b)/.test(lower) && firstName) {
+    return `Nice to meet you, ${firstName}! That's actually the same name as the current user in the system — so it sounds like you're already all set up here. How can I help you today?`;
+  }
+
+  if (user && /deal|pipeline|opportunity|lead|contact|case|ticket|task|todo|summary|org/.test(lower)) {
+    const records = await CrmRecord.find({ user: user._id }).lean().catch(() => []);
+    const contacts = records.filter((r) => r.type === 'contact').length;
+    const openDeals = records.filter((r) => r.type === 'deal' && r.status !== 'Closed Won');
+    const pipeline = openDeals.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+    const openCases = records.filter((r) => r.type === 'case' && r.status !== 'Closed').length;
+    return `Here’s a quick snapshot of your Salesforce Org, ${firstName || 'Trailblazer'}: you have ${contacts} contacts, ${openDeals.length} open deals totaling $${pipeline.toLocaleString()}, and ${openCases} open service cases. Add your GEMINI_API_KEY in server/.env to unlock full conversational AI responses here.`;
+  }
 
   if (/starter|pro suite|price|pricing|cost|plan|edition/.test(lower)) {
     return 'Starter Suite starts at $25 USD/user/mo for essential sales, service, and marketing; Pro Suite is $100 USD/user/mo and adds deeper customization and automation. You can compare every tier at /pricing or launch a free trial at /get-started.';
@@ -158,6 +224,7 @@ export async function postMessage(req, res, next) {
     const sessionId =
       String(req.body?.sessionId ?? '').trim() || `piper_${crypto.randomUUID()}`;
     const pagePath = String(req.body?.pagePath ?? '/').trim();
+    const agentMode = String(req.body?.agentMode ?? 'piper').trim().toLowerCase();
 
     let session = await ChatSession.findOne({ sessionId });
     if (!session) {
@@ -165,7 +232,10 @@ export async function postMessage(req, res, next) {
         sessionId,
         user: req.user?._id || null,
         pagePath,
-        messages: [{ from: 'piper', text: OPENING_MESSAGE }],
+        messages:
+          agentMode === 'coworker'
+            ? []
+            : [{ from: 'piper', text: OPENING_MESSAGE }],
       });
     } else if (req.user && !session.user) {
       session.user = req.user._id;
@@ -174,14 +244,14 @@ export async function postMessage(req, res, next) {
     let replyText = null;
     let provider = 'fallback';
     try {
-      replyText = await generateGeminiReply(session.messages, text, pagePath);
+      replyText = await generateGeminiReply(session.messages, text, pagePath, req.user, agentMode);
       if (replyText) provider = 'gemini';
     } catch (aiError) {
       console.warn('[Ask Piper] Gemini fallback triggered:', aiError.message);
     }
 
     if (!replyText) {
-      replyText = await generateFallbackReply(text);
+      replyText = await generateFallbackReply(text, req.user);
     }
 
     session.pagePath = pagePath;

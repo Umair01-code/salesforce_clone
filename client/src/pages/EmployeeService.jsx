@@ -23,9 +23,10 @@ import {
 
 function ActionLink({ item, className = '' }) {
   const label = item.label || item.title;
-  if (item.external) {
+  const isExternal = item.external || /^https?:\/\//i.test(item.href || '');
+  if (isExternal) {
     return (
-      <a href={item.href} className={className} target="_blank" rel="noreferrer">
+      <a href={item.href} className={className} target="_blank" rel="noopener noreferrer">
         {label}
       </a>
     );

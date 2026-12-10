@@ -1,13 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import AskPiper from '../components/home/AskPiper.jsx';
 import { api } from '../lib/api.js';
 import { clearSession, saveSession, useSession } from '../lib/session.js';
+
+function readOnboarding() {
+  try {
+    const raw = localStorage.getItem('sf-clone-onboarding-state');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function AccountDashboard() {
   const navigate = useNavigate();
   const session = useSession();
 
   const [profile, setProfile] = useState(session);
+  const [onboarding] = useState(() => readOnboarding());
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -91,24 +102,16 @@ export default function AccountDashboard() {
             </h1>
             <p className="mt-1 text-sm text-white/85">{profile?.email || session.email}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex rounded-full px-3 py-0.5 text-xs font-bold ${
-                  profile?.isEmailVerified
-                    ? 'bg-[#2e844a] text-white'
-                    : 'bg-[#fe9339] text-[#032d60]'
-                }`}
-              >
-                {profile?.isEmailVerified ? 'Email Verified' : 'Verification Pending'}
+              <span className="inline-flex rounded-full bg-[#2e844a] px-3 py-0.5 text-xs font-bold text-white">
+                Active Account
               </span>
-              {!profile?.isEmailVerified ? (
-                <Link
-                  to="/verify-email"
-                  state={{ email: profile?.email || session.email }}
-                  className="text-xs font-semibold text-[#90d0fe] underline"
-                >
-                  Verify now
-                </Link>
-              ) : null}
+              <Link
+                to="/onboarding"
+                className="rounded-full bg-white/15 px-3 py-0.5 text-xs font-semibold text-white no-underline hover:bg-white/25"
+                style={{ color: '#ffffff' }}
+              >
+                {onboarding?.completed ? 'Revisit Guided Setup' : 'Launch Guided Setup →'}
+              </Link>
             </div>
           </div>
 
@@ -120,6 +123,39 @@ export default function AccountDashboard() {
             Sign out
           </button>
         </div>
+
+        {onboarding?.goals?.length ? (
+          <section className="mt-6 rounded-2xl border border-[#0176d3]/15 bg-white p-6 shadow-[0_6px_24px_rgba(3,45,96,0.06)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold tracking-wider text-[#0176d3] uppercase">
+                  Getting Started • Your Selected Org Goals
+                </p>
+                <p className="mt-1 text-sm text-[#444]">
+                  {onboarding.jobTitle ? `${onboarding.jobTitle}` : 'Trailblazer'}
+                  {onboarding.company ? ` • ${onboarding.company}` : ''}
+                  {onboarding.country ? ` • ${onboarding.country}` : ''}
+                </p>
+              </div>
+              <Link
+                to="/onboarding"
+                className="text-xs font-semibold text-[#0176d3] underline hover:text-[#032d60]"
+              >
+                Update setup preferences
+              </Link>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {onboarding.goals.map((goal) => (
+                <span
+                  key={goal}
+                  className="rounded-full bg-[#eaf5fe] px-3 py-1 text-xs font-semibold text-[#032d60]"
+                >
+                  ✓ {goal}
+                </span>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <div className="mt-8 grid gap-8 lg:grid-cols-2">
           {/* Profile Editor */}
@@ -251,6 +287,7 @@ export default function AccountDashboard() {
           </section>
         </div>
       </div>
+      <AskPiper />
     </div>
   );
 }

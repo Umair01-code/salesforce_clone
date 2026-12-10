@@ -17,7 +17,8 @@ function RowChevron() {
 }
 
 function MenuAnchor({ item, className, style, onNavigate, children }) {
-  if (item.external) {
+  const isExternal = item.external || /^https?:\/\//i.test(item.href || '');
+  if (isExternal) {
     return (
       <a
         href={item.href}

@@ -589,7 +589,17 @@ export const productFamilies = {
           {
             "title": "Agentic Commerce Search and Channels",
             "body": "Use native, clicks-based integrations to surface your products in agentic channels that drive high-intent traffic and new revenue.",
-            "image": "https://wp.sfdcdigital.com/en-us/wp-content/uploads/sites/4/2026/06/b2c-section-bg-desktop.png"
+            "image": "https://wp.sfdcdigital.com/en-us/wp-content/uploads/sites/4/2026/11/agentforce-commerce-innovations-agentic-boost-and-bury-1920-1080-1.webp"
+          },
+          {
+            "title": "Customize Out-of-the-Box Storefront Components",
+            "body": "Launch faster with modular, customizable storefront components powered by AI merchandising, personalized recommendations, and real-time inventory awareness.",
+            "image": "https://wp.sfdcdigital.com/en-us/wp-content/uploads/sites/4/2026/09/Innovations-Page-B2C-Customize-OOTB-Components_620x413.webp"
+          },
+          {
+            "title": "SCAPI Zone Analytics and Unified Performance",
+            "body": "Monitor API performance, storefront conversion trends, and order routing efficiency across regions with built-in SCAPI Zone Analytics.",
+            "image": "https://wp.sfdcdigital.com/en-us/wp-content/uploads/sites/4/2026/11/Innovations-Page-B2C-SCAPI-Zone-Analytics_1920x1080.webp"
           }
         ]
       },

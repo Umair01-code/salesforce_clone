@@ -99,7 +99,7 @@ function AskPiper() {
           }}
         >
           {calloutVisible ? (
-            <div className="piper-bubble-in relative max-w-[260px] rounded-xl bg-white p-3.5 text-left shadow-[0_8px_28px_rgba(3,45,96,0.22)] ring-1 ring-[#032D60]/10">
+            <div className="piper-bubble-in relative hidden max-w-[260px] rounded-xl bg-white p-3.5 text-left shadow-[0_8px_28px_rgba(3,45,96,0.22)] ring-1 ring-[#032D60]/10 sm:block">
               <button
                 type="button"
                 aria-label="Dismiss Piper prompt"
@@ -171,7 +171,7 @@ function AskPiper() {
             </button>
           </header>
 
-          <div className="flex-1 overflow-y-auto px-5 pb-4">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
             <div className="relative overflow-hidden rounded-2xl bg-[#d7ecff]">
               <img
                 src="/assets/piper/piper-avatar.jpg"
@@ -256,7 +256,7 @@ function AskPiper() {
             </label>
             <p className="mt-2 text-[11px] leading-4 text-[#5c6b73]">
               Piper is an AI and can make mistakes. Please note, by continuing, you agree to the terms of our{' '}
-              <Link to="/company/our-story" className="underline" style={{ color: '#0b5fff' }}>
+              <Link to="/company/privacy" className="underline" style={{ color: '#0b5fff' }}>
                 privacy policy
               </Link>
               . This conversation will be recorded.

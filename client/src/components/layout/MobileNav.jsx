@@ -7,7 +7,8 @@ import { clearSession, useSession } from '../../lib/session.js';
 import { useTranslation } from '../../lib/i18n.js';
 
 function MobileLink({ item, onNavigate }) {
-  if (item.external) {
+  const isExternal = item.external || /^https?:\/\//i.test(item.href || '');
+  if (isExternal) {
     return (
       <a
         href={item.href}

@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { demoSection, demoSparks, demoTabs } from '../../data/homeDemo.js';
+import { useTranslation } from '../../lib/i18n.js';
 
 function DemoExperience() {
+  const { t } = useTranslation();
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -78,7 +80,7 @@ function DemoExperience() {
           className="font-display mx-auto mb-8 max-w-6xl text-center text-2xl leading-tight font-normal tracking-[-0.2px] text-white md:text-[2rem] md:leading-10"
           style={{ color: '#ffffff' }}
         >
-          {demoSection.heading}
+          {t.home.demoHeading || demoSection.heading}
         </h2>
 
         <div className="relative">
@@ -229,7 +231,7 @@ function DemoExperience() {
                   className="font-display hidden h-12 items-center justify-center rounded-full border border-white/15 bg-[#066AFE] px-5 py-3 text-base whitespace-nowrap tracking-[-0.4px] text-white no-underline backdrop-blur-[8px] transition-colors duration-200 hover:bg-[#022AC0] hover:text-white md:inline-flex"
                   style={{ color: '#ffffff' }}
                 >
-                  {demoSection.watchAllLabel}
+                  {t.home.watchAllDemos || demoSection.watchAllLabel}
                 </Link>
               </div>
             </div>
@@ -337,7 +339,7 @@ function DemoExperience() {
                       className="glassframe-details-slide-y font-display mt-6 inline-flex items-center justify-center rounded-full bg-white px-6 py-4 text-base tracking-[-0.4px] text-[#023248] no-underline transition-colors duration-200 hover:bg-[#ECEFF3] hover:text-[#023248]"
                       style={{ color: '#023248', animationDelay: '130ms' }}
                     >
-                      Watch full demo
+                      {t.home.watchFullDemo || 'Watch full demo'}
                     </Link>
                   </div>
                 ) : null}
@@ -361,7 +363,7 @@ function DemoExperience() {
                   className="font-display mt-4 inline-flex items-center justify-center rounded-full bg-white px-5 py-3 text-sm text-[#023248] no-underline hover:bg-[#ECEFF3]"
                   style={{ color: '#023248' }}
                 >
-                  Watch full demo
+                  {t.home.watchFullDemo || 'Watch full demo'}
                 </Link>
               </div>
             </div>
@@ -373,7 +375,7 @@ function DemoExperience() {
               className="font-display inline-flex items-center justify-center rounded-full border border-white/15 bg-white/20 px-6 py-3.5 text-base tracking-[-0.4px] text-white no-underline backdrop-blur-[8px] transition-colors hover:bg-white/30"
               style={{ color: '#ffffff' }}
             >
-              {demoSection.watchAllLabel}
+              {t.home.watchAllDemos || demoSection.watchAllLabel}
             </Link>
           </div>
         </div>

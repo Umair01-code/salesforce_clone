@@ -47,7 +47,8 @@ import GetStarted from './pages/GetStarted.jsx';
 import SalesFreeTrial from './pages/SalesFreeTrial.jsx';
 import SignUp from './pages/SignUp.jsx';
 import VerifyEmail from './pages/VerifyEmail.jsx';
-import AccountDashboard from './pages/AccountDashboard.jsx';
+import GuidedSetup from './pages/GuidedSetup.jsx';
+import SalesforceOrg from './pages/SalesforceOrg.jsx';
 import CampaignForm from './pages/CampaignForm.jsx';
 import CustomerStoryDetail from './pages/CustomerStoryDetail.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -94,6 +95,12 @@ function App() {
         <Routes>
           <Route path="login" element={<Login />} />
           <Route path="signup" element={<SignUp />} />
+          <Route path="register" element={<SignUp />} />
+          <Route path="onboarding" element={<GuidedSetup />} />
+          <Route path="guided-setup" element={<GuidedSetup />} />
+          <Route path="org" element={<SalesforceOrg />} />
+          <Route path="org/*" element={<SalesforceOrg />} />
+          <Route path="account" element={<SalesforceOrg />} />
           <Route path="verify-email" element={<VerifyEmail />} />
           <Route path="get-started" element={<GetStarted />} />
           <Route path="free-trial/sales" element={<SalesFreeTrial />} />
@@ -119,6 +126,7 @@ function App() {
           <Route path="products/marketing" element={<Marketing />} />
           <Route path="products/marketing/:topic" element={<ProductTopic family="marketing" />} />
           <Route path="products/commerce" element={<Commerce />} />
+          <Route path="products/commerce/innovation" element={<ProductTopic family="commerce" topic="innovations" />} />
           <Route path="products/commerce/:topic" element={<ProductTopic family="commerce" />} />
           <Route path="products/revenue-management" element={<Revenue />} />
           <Route path="products/field-service" element={<FieldService />} />
@@ -161,7 +169,6 @@ function App() {
           <Route path="company" element={<CompanyOurStory />} />
           <Route path="company/our-story" element={<CompanyOurStory />} />
           <Route path="company/:topic" element={<CompanyTopic />} />
-          <Route path="account" element={<AccountDashboard />} />
           <Route path="form/*" element={<CampaignForm />} />
           <Route path="*" element={<NotFound />} />
         </Route>

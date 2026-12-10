@@ -66,12 +66,18 @@ export default function ProductTopic({ family, topic: topicProp }) {
     label: item.eyebrow,
     href: item.href || `${group.base}/${slug}`,
   }));
-  const links = [
+  const rawLinks = [
     ...(pageLinks.some((link) => link.href === group.overview.href) ? [] : [group.overview]),
     ...pageLinks,
     ...(group.extraLinks || []),
     ...(group.pricing === false ? [] : [{ label: 'Pricing', href: '/pricing' }]),
   ];
+  const seenHrefs = new Set();
+  const links = rawLinks.filter((link) => {
+    if (!link?.href || seenHrefs.has(link.href)) return false;
+    seenHrefs.add(link.href);
+    return true;
+  });
   const currentHref = page.href || `${group.base}/${topic}`;
 
   return (

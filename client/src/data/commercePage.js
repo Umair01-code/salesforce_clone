@@ -10,12 +10,12 @@ export const commerceHero = {
   body: 'Give shoppers and buyers the same seamless experience they get with AI agents and social channels, right on your own site, from discovery to conversion. Launch fast, drive revenue, and run the business with agents across shopping, merchandising, order management, and point of sale.',
   primary: {
     label: 'Watch demo',
-    href: '/products/commerce',
+    href: '/products/commerce/innovations',
     external: false,
   },
   secondary: {
     label: "See what's new",
-    href: '/products/commerce',
+    href: '/products/commerce/innovations',
     external: false,
   },
   image: {

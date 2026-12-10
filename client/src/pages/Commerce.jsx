@@ -17,9 +17,10 @@ const LOGOS_PER_PAGE = 4;
 
 function ActionLink({ item, className = '' }) {
   const label = item.cta || item.label || item.title;
-  if (item.external) {
+  const isExternal = item.external || /^https?:\/\//i.test(item.href || '');
+  if (isExternal) {
     return (
-      <a href={item.href} className={className} target="_blank" rel="noreferrer">
+      <a href={item.href} className={className} target="_blank" rel="noopener noreferrer">
         {label}
       </a>
     );
@@ -30,6 +31,19 @@ function ActionLink({ item, className = '' }) {
     </Link>
   );
 }
+
+const commerceSubnav = [
+  { label: 'Overview', href: '/products/commerce' },
+  { label: 'B2C Commerce', href: '/products/commerce/b2c' },
+  { label: 'B2B Commerce', href: '/products/commerce/b2b' },
+  { label: 'Agentic Search', href: '/products/commerce/agentic-search' },
+  { label: 'Order Management', href: '/products/commerce/order-management' },
+  { label: 'Commerce Agents', href: '/products/commerce/agents' },
+  { label: 'Payments', href: '/products/commerce/payments' },
+  { label: 'Commerce Innovations', href: '/products/commerce/innovations' },
+  { label: 'Point of Sale', href: '/products/commerce/point-of-sale' },
+  { label: 'Pricing', href: '/pricing/plans/commerce' },
+];
 
 function SafeImage({ src, alt, className }) {
   const [ok, setOk] = useState(true);
@@ -60,6 +74,26 @@ export default function Commerce() {
 
   return (
     <div className="bg-white">
+      <nav aria-label="Commerce" className="border-b border-[#d5dde8] bg-white">
+        <div className="container-page flex gap-2 overflow-x-auto py-3">
+          {commerceSubnav.map((link) => {
+            const current = link.href === '/products/commerce';
+            return (
+              <Link
+                key={link.href}
+                to={link.href}
+                aria-current={current ? 'page' : undefined}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold no-underline ${
+                  current ? 'bg-[#032d60]' : 'text-[#032d60] hover:bg-[#eaf5fe]'
+                }`}
+                style={{ color: current ? '#ffffff' : '#032d60' }}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
       <section className="bg-sf-wash">
         <div className="container-page grid items-center gap-10 py-16 md:py-24 lg:grid-cols-2">
           <div>
@@ -170,7 +204,8 @@ export default function Commerce() {
                           revenue: '/products/sales/revenue-lifecycle-management',
                           payments: '/products/commerce/payments',
                           guided: '/products/commerce/agents',
-                        }[item.id] || `/preview/products/commerce/${item.id}`
+                          composable: '/products/commerce/innovations',
+                        }[item.id] || '/products/commerce/innovations'
                       }
                       className="mt-4 inline-flex text-sm font-semibold text-sf-blue-bright hover:underline"
                     >

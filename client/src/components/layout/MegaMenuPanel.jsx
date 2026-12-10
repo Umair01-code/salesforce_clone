@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 
 function MenuLink({ item, onNavigate }) {
-  if (item.external) {
+  const isExternal = item.external || /^https?:\/\//i.test(item.href || '');
+  if (isExternal) {
     return (
       <a
         href={item.href}

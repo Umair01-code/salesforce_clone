@@ -15,8 +15,9 @@ const CPRA_ICON =
 
 function FooterLink({ item, className = '' }) {
   const classes = `text-sm no-underline transition-colors ${className}`;
+  const isExternal = item.external || /^https?:\/\//i.test(item.href || '');
 
-  if (item.external) {
+  if (isExternal) {
     return (
       <a
         href={item.href}

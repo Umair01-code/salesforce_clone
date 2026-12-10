@@ -21,7 +21,7 @@ const freeCrmBenefits = [
 
 export default function Login() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState('email'); // 'email' | 'username' | 'domain' | 'forgot'
+  const [mode, setMode] = useState('username'); // 'username' | 'email' | 'domain' | 'forgot'
   const [rememberEmail, setRememberEmail] = useState(true);
   const [rememberUser, setRememberUser] = useState(false);
   const [customDomain, setCustomDomain] = useState('');
@@ -35,27 +35,29 @@ export default function Login() {
 
   async function handleEmailLogin(event) {
     event.preventDefault();
-    const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get('email') ?? '').trim();
+    const password = String(formData.get('password') ?? '');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setNotice('Please enter a valid email address.');
+      return;
+    }
+    if (!password) {
+      setNotice('Please enter your password.');
       return;
     }
     setSubmitting(true);
     setNotice('');
     try {
-      const res = await api.post('/api/auth/request-code', {
+      const res = await api.post('/api/auth/login', {
         email,
-        method: 'Salesforce',
-        provider: 'Email',
+        password,
       });
-      navigate('/verify-email', {
-        state: {
-          email: res.data.email,
-          devCode: res.data.devCode || '',
-        },
-      });
+      const { token, user } = res.data;
+      saveSession({ ...user, token, method: 'Salesforce' }, rememberEmail);
+      navigate('/account');
     } catch (err) {
-      setNotice(err?.message || 'Unable to send verification code right now.');
+      setNotice(err?.message || 'Invalid email or password.');
     } finally {
       setSubmitting(false);
     }
@@ -98,41 +100,22 @@ export default function Login() {
       setNotice('Enter your custom domain name.');
       return;
     }
-    setSubmitting(true);
-    setNotice('');
-    try {
-      const res = await api.post('/api/auth/sso', {
-        customDomain: clean,
-        method: 'Salesforce Custom Domain',
-        provider: 'Custom Domain',
-      });
-      const { token, user } = res.data;
-      saveSession({ ...user, token, method: 'Salesforce Custom Domain' }, true);
-      navigate('/');
-    } catch (err) {
-      setNotice(err?.message || 'Unable to connect to custom domain.');
-    } finally {
-      setSubmitting(false);
-    }
+    setNotice(
+      `Custom domain "${clean}.my.salesforce.com" uses your Salesforce email and password. Sign in below.`,
+    );
+    setMode('username');
   }
 
   async function handleForgot(event) {
     event.preventDefault();
     const username = String(new FormData(event.currentTarget).get('forgotUsername') ?? '').trim();
     if (!username) {
-      setNotice('Enter your username to reset your password.');
+      setNotice('Enter your email address.');
       return;
     }
-    setSubmitting(true);
-    setNotice('');
-    try {
-      const res = await api.post('/api/auth/forgot-password', { username });
-      setNotice(res.message);
-    } catch (err) {
-      setNotice(err?.message || 'Unable to process reset request.');
-    } finally {
-      setSubmitting(false);
-    }
+    setNotice(
+      'Password reset emails are disabled. Please sign in with your registered password or create a new account.',
+    );
   }
 
   const sanitizedDomain =
@@ -167,6 +150,19 @@ export default function Login() {
                     type="email"
                     autoComplete="email"
                     placeholder="Enter your email address..."
+                    onChange={() => notice && setNotice('')}
+                    className="mt-1.5 block h-10 w-full rounded border border-[#c9c9c9] bg-white px-3 text-sm text-[#181818] outline-none transition-colors placeholder:text-[#706e6b] focus-visible:border-[#005fb2] focus-visible:ring-2 focus-visible:ring-[#005fb2]/25"
+                  />
+
+                  <label htmlFor="sf-email-password" className="mt-3.5 block text-xs font-semibold text-[#3e3e3c]">
+                    Password
+                  </label>
+                  <input
+                    id="sf-email-password"
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="Enter your password..."
                     onChange={() => notice && setNotice('')}
                     className="mt-1.5 block h-10 w-full rounded border border-[#c9c9c9] bg-white px-3 text-sm text-[#181818] outline-none transition-colors placeholder:text-[#706e6b] focus-visible:border-[#005fb2] focus-visible:ring-2 focus-visible:ring-[#005fb2]/25"
                   />
